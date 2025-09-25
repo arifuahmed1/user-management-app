@@ -72,3 +72,18 @@ query {
   }
 }
 ```
+
+## Environment Setup
+
+1. **Copy the environment template**:
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Update the `.env` file** with your actual MongoDB connection string:
+   ```
+   MONGO_URI=your_actual_mongodb_connection_string_here
+   PORT=4000
+   ```
+
+3. **Never commit the `.env` file** - it's already in `.gitignore`

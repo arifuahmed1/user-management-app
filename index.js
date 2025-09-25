@@ -15,6 +15,11 @@ const port = process.env.PORT || 4000;
 
 // --- MongoDB Connection ---
 require('dotenv').config();
+if (!process.env.MONGO_URI) {
+  console.error('❌ Error: MONGO_URI environment variable is required');
+  console.log('💡 Please copy .env.example to .env and add your MongoDB connection string');
+  process.exit(1);
+}
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/user-management';
 
 mongoose.connect(MONGO_URI)
