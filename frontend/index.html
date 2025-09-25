@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-4xl">
+        <h1 class="text-3xl font-bold mb-6 text-center text-gray-700">User Management Dashboard</h1>
+
+        <!-- Form for Creating and Updating Users -->
+        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <h2 id="form-title" class="text-2xl font-semibold mb-4">Add New User</h2>
+            <form id="user-form" class="space-y-4">
+                <input type="hidden" id="user-id" name="userId">
+                <div>
+                    <label for="name" class="block text-sm font-medium text-gray-600">Name</label>
+                    <input type="text" id="name" name="name" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="email" class="block text-sm font-medium text-gray-600">Email</label>
+                    <input type="email" id="email" name="email" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="age" class="block text-sm font-medium text-gray-600">Age</label>
+                    <input type="number" id="age" name="age" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div class="flex items-center justify-end space-x-4">
+                     <button type="button" id="cancel-edit-btn" class="hidden px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">Cancel</button>
+                    <button type="submit" id="submit-btn" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                        Add User
+                    </button>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Message Display Area -->
+        <div id="message-area" class="mb-4 text-center"></div>
+
+        <!-- User List -->
+        <div>
+            <h2 class="text-2xl font-semibold mb-4">User List</h2>
+            <div id="user-list" class="bg-white rounded-lg shadow-md overflow-hidden">
+                <!-- Users will be dynamically inserted here -->
+                 <p class="p-6 text-center text-gray-500">Loading users...</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const apiUrl = 'http://localhost:4000/graphql';
+
+            const userForm = document.getElementById('user-form');
+            const formTitle = document.getElementById('form-title');
+            const submitBtn = document.getElementById('submit-btn');
+            const cancelEditBtn = document.getElementById('cancel-edit-btn');
+            const userIdInput = document.getElementById('user-id');
+            const nameInput = document.getElementById('name');
+            const emailInput = document.getElementById('email');
+            const ageInput = document.getElementById('age');
+            const userList = document.getElementById('user-list');
+            const messageArea = document.getElementById('message-area');
+            
+            // --- HELPER FUNCTIONS ---
+
+            /**
+             * Performs a GraphQL query/mutation.
+             * @param {string} query The GraphQL query or mutation string.
+             * @param {object} variables The variables for the query/mutation.
+             * @returns {Promise<any>} The result of the GraphQL operation.
+             */
+            async function graphqlRequest(query, variables = {}) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ query, variables }),
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const jsonResponse = await response.json();
+                    if (jsonResponse.errors) {
+                        throw new Error(jsonResponse.errors.map(e => e.message).join('\n'));
+                    }
+                    return jsonResponse.data;
+                } catch (error) {
+                    console.error('GraphQL Request Failed:', error);
+                    displayMessage(`Error: ${error.message}`, 'error');
+                    throw error;
+                }
+            }
+            
+            /**
+             * Displays a message to the user.
+             * @param {string} text The message text.
+             * @param {'success' | 'error'} type The type of message.
+             */
+            function displayMessage(text, type) {
+                messageArea.innerHTML = ''; // Clear previous messages
+                const color = type === 'success' ? 'green' : 'red';
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `p-4 mb-4 text-sm text-${color}-700 bg-${color}-100 rounded-lg`;
+                messageDiv.textContent = text;
+                messageArea.appendChild(messageDiv);
+
+                setTimeout(() => {
+                    messageArea.innerHTML = '';
+                }, 4000); // Message disappears after 4 seconds
+            }
+
+            // --- RENDER FUNCTION ---
+
+            /**
+             * Renders the list of users in the UI.
+             * @param {Array} users An array of user objects.
+             */
+            function renderUsers(users) {
+                userList.innerHTML = ''; // Clear existing list or "Loading..." text
+
+                if (!users || users.length === 0) {
+                     userList.innerHTML = '<p class="p-6 text-center text-gray-500">No users found. Add one using the form above!</p>';
+                     return;
+                }
+
+                const table = document.createElement('table');
+                table.className = 'min-w-full divide-y divide-gray-200';
+                
+                table.innerHTML = `
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Age</th>
+                            <th scope="col" class="relative px-6 py-3">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                `;
+
+                const tbody = document.createElement('tbody');
+                tbody.className = 'bg-white divide-y divide-gray-200';
+
+                users.forEach(user => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${user.name}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.email}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.age || 'N/A'}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                            <button class="edit-btn text-indigo-600 hover:text-indigo-900" data-id="${user.id}" data-name="${user.name}" data-email="${user.email}" data-age="${user.age || ''}">Edit</button>
+                            <button class="delete-btn text-red-600 hover:text-red-900" data-id="${user.id}">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+                
+                table.appendChild(tbody);
+                userList.appendChild(table);
+            }
+
+            // --- API FUNCTIONS ---
+
+            /** Fetches all users and renders them. */
+            async function fetchAndRenderUsers() {
+                const query = `
+                    query {
+                        getUsers {
+                            id
+                            name
+                            email
+                            age
+                        }
+                    }
+                `;
+                const data = await graphqlRequest(query);
+                if (data && data.getUsers) {
+                    renderUsers(data.getUsers);
+                }
+            }
+
+            // --- EVENT HANDLERS ---
+
+            /** Handles form submission for creating or updating a user. */
+            async function handleFormSubmit(event) {
+                event.preventDefault();
+                const id = userIdInput.value;
+                const name = nameInput.value;
+                const email = emailInput.value;
+                const age = ageInput.value ? parseInt(ageInput.value, 10) : null;
+
+                if (id) {
+                    // Update user
+                    const mutation = `
+                        mutation UpdateUser($id: ID!, $name: String, $email: String, $age: Int) {
+                            updateUser(id: $id, name: $name, email: $email, age: $age) {
+                                id
+                            }
+                        }
+                    `;
+                    await graphqlRequest(mutation, { id, name, email, age });
+                    displayMessage('User updated successfully!', 'success');
+                } else {
+                    // Create user
+                    const mutation = `
+                        mutation CreateUser($name: String!, $email: String!, $age: Int) {
+                            createUser(name: $name, email: $email, age: $age) {
+                                id
+                            }
+                        }
+                    `;
+                    await graphqlRequest(mutation, { name, email, age });
+                    displayMessage('User created successfully!', 'success');
+                }
+                
+                resetForm();
+                await fetchAndRenderUsers();
+            }
+
+            /** Handles clicks on the user list for edit and delete actions. */
+            function handleUserListClick(event) {
+                const target = event.target;
+
+                if (target.classList.contains('edit-btn')) {
+                    const { id, name, email, age } = target.dataset;
+                    userIdInput.value = id;
+                    nameInput.value = name;
+                    emailInput.value = email;
+                    ageInput.value = age;
+                    
+                    formTitle.textContent = 'Edit User';
+                    submitBtn.textContent = 'Update User';
+                    cancelEditBtn.classList.remove('hidden');
+                    window.scrollTo(0, 0); // Scroll to top to see form
+                }
+
+                if (target.classList.contains('delete-btn')) {
+                    const id = target.dataset.id;
+                    if (confirm('Are you sure you want to delete this user?')) {
+                        deleteUser(id);
+                    }
+                }
+            }
+
+            /** Deletes a user by ID. */
+            async function deleteUser(id) {
+                 const mutation = `
+                    mutation DeleteUser($id: ID!) {
+                        deleteUser(id: $id) {
+                            id
+                        }
+                    }
+                `;
+                await graphqlRequest(mutation, { id });
+                displayMessage('User deleted successfully!', 'success');
+                await fetchAndRenderUsers();
+            }
+            
+            /** Resets the form to its initial state for creating a user. */
+            function resetForm() {
+                userForm.reset();
+                userIdInput.value = '';
+                formTitle.textContent = 'Add New User';
+                submitBtn.textContent = 'Add User';
+                cancelEditBtn.classList.add('hidden');
+            }
+
+
+            // --- INITIALIZATION ---
+            userForm.addEventListener('submit', handleFormSubmit);
+            userList.addEventListener('click', handleUserListClick);
+            cancelEditBtn.addEventListener('click', resetForm);
+
+            // Initial fetch of users when the page loads
+            fetchAndRenderUsers();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "graphql-layered-api",
+  "version": "1.0.0",
+  "description": "A layered Node.js application with Express, MongoDB, and GraphQL",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "keywords": [
+    "graphql",
+    "express",
+    "mongodb",
+    "nodejs"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@apollo/server": "^4.10.2",
+    "body-parser": "^1.20.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
+    "express": "^4.19.2",
+    "graphql": "^16.8.1",
+    "graphql-tag": "^2.12.6",
+    "mongodb": "^6.20.0",
+    "mongoose": "^8.2.3"
+  }
+}
